@@ -30,7 +30,7 @@ function formatNumber(number) {
     return Number(number.toPrecision(12)).toString();
 }
 
-// Safe input validation before calculation
+// Calculate mathematical expressions
 function calculateExpression(input) {
     let code = input
         .replace(/π/g, "pi")
@@ -52,12 +52,10 @@ function calculateExpression(input) {
         .replace(/\blog\(/g, "Math.log10(")
         .replace(/\bln\(/g, "Math.log(");
 
-    // Reject any characters outside the calculator's language
     if (!/^[0-9+\-*/().,\sA-Za-z]*$/.test(code)) {
         throw new Error("Invalid expression");
     }
 
-    // Only permit the Math functions and constants used above
     const allowed = /^(?:(?:Math\.(?:PI|E|sin|cos|tan|sqrt|log10|log))|[0-9+\-*/().,\s])*$/;
 
     if (!allowed.test(code)) {
@@ -94,6 +92,7 @@ function insertValue(value) {
         if (/^[0-9.]$/.test(value)) {
             expression = "";
         }
+
         justCalculated = false;
     }
 
@@ -132,6 +131,7 @@ function changeSign() {
     updateDisplay();
 }
 
+// Calculation history
 function addHistory(original, answer) {
     history.unshift({
         expression: original,
@@ -277,11 +277,7 @@ document.getElementById("themeBtn")
             document.body.classList.contains("light") ? "☾" : "☀";
     });
 
-// Load saved history
-renderHistory();
-updateDisplay();
-
-// VOICE CALCULATOR
+// Voice calculator
 const voiceBtn = document.getElementById("voiceBtn");
 const voiceStatus = document.getElementById("voiceStatus");
 
@@ -289,9 +285,11 @@ const SpeechRecognition =
     window.SpeechRecognition || window.webkitSpeechRecognition;
 
 if (voiceBtn && voiceStatus) {
+
     if (!SpeechRecognition) {
         voiceStatus.textContent = "Voice not supported. Try Chrome.";
         voiceBtn.disabled = true;
+
     } else {
         const recognition = new SpeechRecognition();
 
@@ -301,12 +299,27 @@ if (voiceBtn && voiceStatus) {
 
         voiceBtn.addEventListener("click", () => {
             voiceStatus.textContent = "Listening...";
-            recognition.start();
+
+            try {
+                recognition.start();
+            } catch (error) {
+                voiceStatus.textContent =
+                    "Could not start. Please try again.";
+            }
         });
 
         recognition.onresult = (event) => {
-            let spoken = event.results[0][0].transcript.toLowerCase();
+            let spoken =
+                event.results[0][0].transcript.toLowerCase().trim();
 
+            // Check clear command first
+            if (/^(clear calculator|clear)$/i.test(spoken)) {
+                clearAll();
+                voiceStatus.textContent = "Calculator cleared";
+                return;
+            }
+
+            // Convert number words into digits
             const numbers = {
                 zero: "0", one: "1", two: "2",
                 three: "3", four: "4", five: "5",
@@ -326,6 +339,7 @@ if (voiceBtn && voiceStatus) {
                 );
             });
 
+            // Convert spoken operators
             spoken = spoken
                 .replace(/plus/g, "+")
                 .replace(/add/g, "+")
@@ -333,15 +347,8 @@ if (voiceBtn && voiceStatus) {
                 .replace(/subtract/g, "-")
                 .replace(/multiplied by|times|multiply by/g, "*")
                 .replace(/divided by|divide by/g, "/")
-                .replace(/clear calculator|clear/g, "CLEAR")
                 .replace(/[^0-9+\-*/. ]/g, "")
                 .trim();
-
-            if (spoken === "CLEAR") {
-                clearAll();
-                voiceStatus.textContent = "Calculator cleared";
-                return;
-            }
 
             if (!spoken || !/^[0-9+\-*/. ]+$/.test(spoken)) {
                 voiceStatus.textContent = "Sorry, try again";
@@ -350,14 +357,22 @@ if (voiceBtn && voiceStatus) {
 
             expression = spoken.replace(/\s+/g, "");
             justCalculated = false;
+
             updateDisplay();
             calculate();
 
-            voiceStatus.textContent = "Calculation completed!";
+            voiceStatus.textContent =
+                resultDisplay.textContent === "Error"
+                    ? "Invalid calculation"
+                    : "Calculation completed!";
         };
 
-        recognition.onerror = () => {
-            voiceStatus.textContent = "Voice error. Try again.";
+        // Show exact voice error
+        recognition.onerror = (event) => {
+            voiceStatus.textContent =
+                "Voice error: " + event.error;
+
+            console.log("Speech error:", event.error);
         };
 
         recognition.onend = () => {
@@ -367,3 +382,7 @@ if (voiceBtn && voiceStatus) {
         };
     }
 }
+
+// Load saved history
+renderHistory();
+updateDisplay();
