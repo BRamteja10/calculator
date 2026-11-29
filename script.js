@@ -280,3 +280,90 @@ document.getElementById("themeBtn")
 // Load saved history
 renderHistory();
 updateDisplay();
+
+// VOICE CALCULATOR
+const voiceBtn = document.getElementById("voiceBtn");
+const voiceStatus = document.getElementById("voiceStatus");
+
+const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (voiceBtn && voiceStatus) {
+    if (!SpeechRecognition) {
+        voiceStatus.textContent = "Voice not supported. Try Chrome.";
+        voiceBtn.disabled = true;
+    } else {
+        const recognition = new SpeechRecognition();
+
+        recognition.lang = "en-IN";
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        voiceBtn.addEventListener("click", () => {
+            voiceStatus.textContent = "Listening...";
+            recognition.start();
+        });
+
+        recognition.onresult = (event) => {
+            let spoken = event.results[0][0].transcript.toLowerCase();
+
+            const numbers = {
+                zero: "0", one: "1", two: "2",
+                three: "3", four: "4", five: "5",
+                six: "6", seven: "7", eight: "8",
+                nine: "9", ten: "10", eleven: "11",
+                twelve: "12", thirteen: "13",
+                fourteen: "14", fifteen: "15",
+                sixteen: "16", seventeen: "17",
+                eighteen: "18", nineteen: "19",
+                twenty: "20"
+            };
+
+            Object.keys(numbers).forEach(word => {
+                spoken = spoken.replace(
+                    new RegExp("\\b" + word + "\\b", "g"),
+                    numbers[word]
+                );
+            });
+
+            spoken = spoken
+                .replace(/plus/g, "+")
+                .replace(/add/g, "+")
+                .replace(/minus/g, "-")
+                .replace(/subtract/g, "-")
+                .replace(/multiplied by|times|multiply by/g, "*")
+                .replace(/divided by|divide by/g, "/")
+                .replace(/clear calculator|clear/g, "CLEAR")
+                .replace(/[^0-9+\-*/. ]/g, "")
+                .trim();
+
+            if (spoken === "CLEAR") {
+                clearAll();
+                voiceStatus.textContent = "Calculator cleared";
+                return;
+            }
+
+            if (!spoken || !/^[0-9+\-*/. ]+$/.test(spoken)) {
+                voiceStatus.textContent = "Sorry, try again";
+                return;
+            }
+
+            expression = spoken.replace(/\s+/g, "");
+            justCalculated = false;
+            updateDisplay();
+            calculate();
+
+            voiceStatus.textContent = "Calculation completed!";
+        };
+
+        recognition.onerror = () => {
+            voiceStatus.textContent = "Voice error. Try again.";
+        };
+
+        recognition.onend = () => {
+            if (voiceStatus.textContent === "Listening...") {
+                voiceStatus.textContent = "Tap Speak to try again";
+            }
+        };
+    }
+}
